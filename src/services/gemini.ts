@@ -6,6 +6,7 @@ export async function generateEditedImage(
     sourceImageBase64: string,
     poseImageBase64: string,
     backgroundColor: string,
+    cameraState?: string,
     userPrompt?: string
 ): Promise<string> {
     if (!apiKey) throw new Error('API Key is required');
@@ -31,10 +32,18 @@ export async function generateEditedImage(
     const prompt = `
     Generate a high-quality image based on the provided inputs.
     1. The first image is the SOURCE Character. Use this character's appearance (face, clothes, style).
-    2. The second image is a HIGH-CONTRAST POSE REFERENCE (white figure on black). Use this EXACT pose for the character.
-    - Match the limb angles, head orientation, and camera perspective precisely.
-    - The character should look like they are in the same position as the white figure.
-    3. The Background Color should be ${backgroundColor}.
+    2. The second image is a POSE REFERENCE (white 3D figure on black). Use this EXACT pose and CAMERA ANGLE.
+    - Match the CAMERA PERSPECTIVE precisely. If the reference is viewed from above (high angle), the output MUST be high angle. If from below, low angle.
+    - Pay attention to FORESHORTENING of limbs caused by the camera view.
+    - The character should look like they are in the exact same 3D space and orientation as the white figure.
+    - CRITICAL: Do NOT "fix" or "correct" the pose to make it look more natural. If the reference pose is anatomically impossible or strange, replicate it EXACTLY as shown.
+    - Ignore natural anatomical limits if the reference dictates otherwise.
+    
+    ${cameraState ? `3. 3D VIEWPORT CAMERA INFO:
+    ${cameraState}
+    Use this strict numeric data to understand the exact perspective (High/Low angle, Front/Back/Side view).` : ''}
+
+    4. The Background Color should be ${backgroundColor}.
     
     ${userPrompt ? `Additional Instructions: ${userPrompt}` : ''}
     
