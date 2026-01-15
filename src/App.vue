@@ -31,28 +31,20 @@ const onGenerate = async () => {
     isLoading.value = true;
     errorMsg.value = null;
     
-    // 1. Capture Pose
     const poseSnapshot = poseEditorRef.value.getSnapshot();
+    const cameraState = poseEditorRef.value.getCameraState();
     
-    // 2. Call Gemini
-    // Note: The service currently returns text (description) because broad access to image generation API 
-    // isn't assumed. If the Model returns a base64 string or URL in text, we'd parse it.
-    // user requirement implies image generation.
+    // Call Gemini Service
     const response = await generateEditedImage(
       apiKey.value,
       selectedModel.value,
       sourceImage.value,
       poseSnapshot,
-      bgColor.value
+      bgColor.value,
+      cameraState
     );
     
-    // Assuming response MIGHT be the image data or a url? 
-    // Usually standard Gemini text models describe images. 
-    // If the user has access to a specialized 'Image' model, it likely returns a base64 string.
-    // We will assume the response TEXT IS the base64 or url for this demo.
-    // If not, we'd display the text.
-    
-    resultImage.value = response; // For now.
+    resultImage.value = response;
     
   } catch (err: any) {
     errorMsg.value = err.message || "Failed to generate";
@@ -63,224 +55,366 @@ const onGenerate = async () => {
 </script>
 
 <template>
-  <div class="app-container">
-    <header class="header glass-panel">
-      <div class="header-content">
-        <h1 class="logo">🍌 Nano Banana Pose Studio</h1>
-        <div class="model-select-wrapper">
-           <select v-model="selectedModel" class="model-select">
-              <option value="gemini-2.5-flash-image">Gemini 2.5 Flash Image</option>
-              <option value="gemini-3-pro-image-preview">Gemini 3 Pro Image Preview</option>
+  <div class="app-layout">
+    <!-- Navbar / Header -->
+    <header class="navbar glass-panel">
+      <div class="brand">
+        <img src="/favicon.svg" class="logo-img" alt="NB Logo" />
+        <span class="logo-text">NanoBanana <span class="highlight">Pose Studio</span></span>
+      </div>
+      
+      <div class="top-controls">
+         <div class="model-selector">
+           <!-- <label for="model-select" class="sr-only">Model</label> -->
+           <select id="model-select" v-model="selectedModel" class="model-dropdown">
+              <option value="gemini-2.5-flash-image">Nano Banana</option>
+              <option value="gemini-3-pro-image-preview">Nano Banana Pro</option>
            </select>
-        </div>
+         </div>
       </div>
     </header>
 
-    <main class="main-layout">
-      <!-- Sidebar Control Panel -->
+    <div class="main-content">
+      <!-- Left Sidebar: Tools -->
       <aside class="sidebar glass-panel">
-        <ApiKeyInput v-model:apiKey="apiKey" />
+        <div class="sidebar-section">
+          <h3>API KEY</h3>
+          <ApiKeyInput v-model:apiKey="apiKey" />
+        </div>
         
-        <div class="control-group">
-           <ImageUpload @image-selected="handleImageSelected" />
+        <div class="sidebar-section">
+          <h3>SOURCE IMAGE</h3>
+          <ImageUpload @image-selected="handleImageSelected" />
         </div>
 
-        <div class="control-group">
-           <ColorPicker v-model:color="bgColor" />
+        <div class="sidebar-section">
+          <h3>BACKGROUND</h3>
+          <ColorPicker v-model:color="bgColor" />
         </div>
 
-        <div class="generate-section">
-           <div v-if="errorMsg" class="error-msg">{{ errorMsg }}</div>
+        <div class="sidebar-footer">
+           <div v-if="errorMsg" class="error-banner">
+              <span class="icon-text">!</span> {{ errorMsg }}
+           </div>
+           
            <button 
              class="btn-primary generate-btn" 
              :disabled="!isValid || isLoading"
              @click="onGenerate"
            >
-             {{ isLoading ? 'Processing...' : '✨ Generate Transformation' }}
+             <span v-if="isLoading" class="spinner"></span>
+             {{ isLoading ? 'PROCESSING...' : 'GENERATE TRANSFORMATION' }}
            </button>
         </div>
       </aside>
 
-      <!-- Main Workspace -->
-      <section class="workspace glass-panel">
-        <div class="editor-header">
-           <h2>3D Pose Reference</h2>
-           <span class="hint">Adjust the mannequin to define the target pose</span>
+      <!-- Center: Workspace -->
+      <main class="workspace glass-panel">
+        <div class="viewport-header">
+           <div class="tab active">3D VIEWPORT</div>
+           <div class="status-indicator"></div>
         </div>
-        <PoseEditor ref="poseEditorRef" />
         
-        <!-- Result Overlay/Preview -->
-        <div v-if="resultImage" class="result-overlay">
-           <div class="result-card glass-panel">
-              <div class="result-actions">
-                 <h3>Generated Result</h3>
-                 <button class="close-btn" @click="resultImage = null">×</button>
-              </div>
-              <!-- If result is text (description) display text, else image -->
-              <img v-if="resultImage.startsWith('data:') || resultImage.startsWith('http')" :src="resultImage" class="result-img" />
-              <div v-else class="result-text">{{ resultImage }}</div>
-           </div>
+        <div class="viewport-content">
+          <PoseEditor ref="poseEditorRef" />
         </div>
-      </section>
-    </main>
+
+        <!-- Result Overlay -->
+        <transition name="fade">
+          <div v-if="resultImage" class="result-modal">
+             <div class="modal-content glass-panel">
+                <div class="modal-header">
+                   <h3>GENERATED RESULT</h3>
+                   <button class="close-btn" @click="resultImage = null">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                   </button>
+                </div>
+                <div class="modal-body">
+                  <img v-if="resultImage.startsWith('data:') || resultImage.startsWith('http')" :src="resultImage" class="result-img" />
+                  <div v-else class="result-text">{{ resultImage }}</div>
+                </div>
+                <div class="modal-footer">
+                  <button class="btn-secondary" @click="resultImage = null">CLOSE</button>
+                  <button class="btn-primary">DOWNLOAD</button>
+                </div>
+             </div>
+          </div>
+        </transition>
+      </main>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.app-container {
+.app-layout {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 1rem;
+  padding: 12px;
+  gap: 12px;
   box-sizing: border-box;
-  gap: 1rem;
 }
 
-.header {
-  padding: 0 1.5rem;
-  height: 70px;
+/* Navbar */
+.navbar {
+  height: 60px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
   flex-shrink: 0;
 }
 
-.header-content {
-  width: 100%;
+.brand {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
-.logo {
-  font-size: 1.5rem;
-  margin: 0;
-  background: linear-gradient(to right, #fff, #a855f7);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.logo-img {
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 0 8px var(--primary-glow));
 }
 
-.model-select {
-  background: rgba(0,0,0,0.3);
-  color: white;
-  border: 1px solid var(--border-color);
-  padding: 8px 12px;
-  border-radius: 8px;
-  outline: none;
+.logo-text {
+  color: var(--text-primary);
 }
 
-.main-layout {
+.highlight {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.model-dropdown {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  padding: 8px 16px;
+  border-radius: 4px;
+  min-width: 200px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Main Content Grid */
+.main-content {
   display: grid;
-  grid-template-columns: 350px 1fr;
-  gap: 1rem;
+  grid-template-columns: 320px 1fr;
+  gap: 12px;
   flex: 1;
-  min-height: 0; /* Important for scroll */
+  min-height: 0;
 }
 
+/* Sidebar */
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  padding: 1.5rem;
+  padding: 20px;
+  gap: 24px;
   overflow-y: auto;
 }
 
-.control-group {
+.sidebar-section h3 {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+
+.sidebar-footer {
+  margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 12px;
 }
 
 .generate-btn {
   width: 100%;
-  padding: 1rem;
-  font-size: 1.1rem;
-  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 48px;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
-.error-msg {
-  color: #f43f5e;
-  font-size: 0.9rem;
-  margin-bottom: 0.5rem;
-  text-align: center;
+.error-banner {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
+.icon-text {
+  font-weight: bold;
+}
+
+/* Workspace */
 .workspace {
-  position: relative;
   display: flex;
   flex-direction: column;
+  position: relative;
   overflow: hidden;
   padding: 0;
 }
 
-.editor-header {
-  position: absolute;
-  top: 1rem;
-  left: 1rem;
-  z-index: 10;
-  pointer-events: none;
-}
-.editor-header h2 {
-  margin: 0;
-  text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-}
-.hint {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+.viewport-header {
+  height: 40px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  justify-content: space-between;
+  background: rgba(0,0,0,0.2);
 }
 
-.result-overlay {
+.tab {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+  padding: 4px 0;
+  text-transform: uppercase;
+}
+
+.viewport-content {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Result Modal */
+.result-modal {
   position: absolute;
   inset: 0;
-  background: rgba(0,0,0,0.7);
-  backdrop-filter: blur(5px);
-  z-index: 50;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
+  background: rgba(0,0,0,0.9);
+  backdrop-filter: blur(10px);
 }
 
-.result-card {
-  max-width: 90%;
-  max-height: 90%;
+.modal-content {
+  width: 90%;
+  height: 90%;
   display: flex;
   flex-direction: column;
-  background: #1a1a24;
-  padding: 1rem; 
-  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  border: 1px solid var(--border-focus);
 }
 
-.result-actions {
+.modal-header {
+  height: 50px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(255,255,255,0.03);
 }
 
-.result-img {
-  max-width: 100%;
-  max-height: 70vh;
-  object-fit: contain;
-  border-radius: 8px;
-}
-
-.result-text {
-  white-space: pre-wrap;
-  overflow-y: auto;
-  padding: 1rem;
-  background: rgba(0,0,0,0.2);
-  border-radius: 8px;
+.modal-header h3 {
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  letter-spacing: 0.1em;
 }
 
 .close-btn {
   background: none;
   border: none;
   color: var(--text-secondary);
-  font-size: 1.5rem;
   cursor: pointer;
+  padding: 4px;
 }
-.close-btn:hover {
-  color: white;
+.close-btn:hover { color: white; }
+
+.modal-body {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  padding: 20px;
+}
+
+.result-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 0 20px rgba(0,0,0,0.5);
+}
+
+.modal-footer {
+  height: 60px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(255,255,255,0.03);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.btn-secondary:hover {
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+/* Spinner */
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Transition */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>
