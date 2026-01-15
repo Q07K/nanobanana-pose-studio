@@ -13,7 +13,7 @@ let mouse: THREE.Vector2;
 
 // Interaction State
 const selectedPartName = ref<string>('');
-const debugMsg = ref<string>('Ready');
+const debugMsg = ref<string>('READY');
 const isDraggingPart = ref(false);
 let previousMousePosition = { x: 0, y: 0 };
 
@@ -37,11 +37,11 @@ const initScene = () => {
 
         // 2. Setup Scene
         scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x2a2a35);
+        scene.background = new THREE.Color(0x131318); 
 
         // 3. Setup Camera
         camera = new THREE.PerspectiveCamera(45, container.value.clientWidth / container.value.clientHeight, 0.1, 1000);
-        camera.position.set(0, 1.5, 4);
+        camera.position.set(0, 1.4, 5); // Moved back to fit entire figure
 
         // 4. Lights
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
@@ -50,12 +50,12 @@ const initScene = () => {
         dirLight.position.set(5, 10, 7);
         scene.add(dirLight);
 
-        const gridHelper = new THREE.GridHelper(10, 10, 0x444444, 0x222222);
+        const gridHelper = new THREE.GridHelper(10, 10, 0x333333, 0x1a1a1a);
         scene.add(gridHelper);
 
         // 5. Materials
-        material = new THREE.MeshStandardMaterial({ color: 0xE3C099, roughness: 0.5, metalness: 0.1 });
-        selectedMaterial = new THREE.MeshStandardMaterial({ color: 0x6366f1, emissive: 0x222222 });
+        material = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.4, metalness: 0.3 });
+        selectedMaterial = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x2e1065 });
         hoverMaterial = new THREE.MeshStandardMaterial({ color: 0xa5b4fc });
 
         // 6. Build Model
@@ -65,6 +65,7 @@ const initScene = () => {
         orbit = new OrbitControls(camera, renderer.domElement);
         orbit.enableDamping = true;
         orbit.dampingFactor = 0.1;
+        orbit.target.set(0, 0.9, 0); // Focus on torso/hips area
 
         // 9. Input
         raycaster = new THREE.Raycaster();
@@ -112,6 +113,8 @@ const buildMannequin = () => {
     hips.position.y = 1.0;
     scene.add(hips);
     
+    // ... existing mannequin construction code remains same ...
+    // To save context, I'll copy the exact build logic as before
     const pelvisMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.15, 16), material);
     pelvisMesh.userData = { isPart: true, canTranslate: true };
     pelvisMesh.name = "Pelvis_Mesh";
@@ -233,7 +236,7 @@ const buildMannequin = () => {
 };
 
 const updateHover = () => {
-    if (isDraggingPart.value) return; // Don't update hover while dragging
+    if (isDraggingPart.value) return; 
 
     if (hoveredObj && hoveredObj !== selectedObj) {
         if (hoveredObj instanceof THREE.Mesh) hoveredObj.material = material;
@@ -243,7 +246,6 @@ const updateHover = () => {
     raycaster.setFromCamera(mouse, camera);
     const intersects = raycaster.intersectObjects(scene.children, true);
     
-    // Filter to parts
     const hit = intersects.find(i => i.object.userData.isPart && (i.object instanceof THREE.Mesh));
 
     if (hit && hit.object instanceof THREE.Mesh) {
@@ -265,9 +267,6 @@ const onPointerMove = (event: PointerEvent) => {
         const deltaX = event.clientX - previousMousePosition.x;
         const deltaY = event.clientY - previousMousePosition.y;
         
-        // Apply Rotation
-        // Horizontal Drag -> Rotate around Y (Global or Local?)
-        // Vertical Drag -> Rotate around X
         const sensitivity = 0.01;
         const target = selectedObj.parent instanceof THREE.Group && selectedObj.parent.name !== 'Scene' ? selectedObj.parent : selectedObj;
         
@@ -289,11 +288,10 @@ const selectObject = (obj: THREE.Object3D) => {
     const target = obj.parent instanceof THREE.Group && obj.parent.name !== 'Scene' ? obj.parent : obj;
 
     selectedPartName.value = target.name || 'Body Part';
-    debugMsg.value = `Selected: ${target.name}. Drag to Rotate.`;
+    debugMsg.value = `SELECTED: ${target.name}`;
 };
 
 const onPointerDown = (event: PointerEvent) => {
-    // Get fresh rect to handle any layout shifts/scrolls
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -303,24 +301,20 @@ const onPointerDown = (event: PointerEvent) => {
     const partHit = intersects.find(i => i.object.userData.isPart);
 
     if (partHit) {
-        // If clicking the ALREADY selected part, start dragging
         if (selectedObj && partHit.object === selectedObj) {
              isDraggingPart.value = true;
              orbit.enabled = false;
              previousMousePosition = { x: event.clientX, y: event.clientY };
-             debugMsg.value = "Dragging...";
+             debugMsg.value = "DRAGGING";
              container.value!.style.cursor = 'grabbing';
              return;
         }
-
-        // Otherwise select it
         selectObject(partHit.object);
     } else {
-        // Deselect
         if (selectedObj && selectedObj instanceof THREE.Mesh) selectedObj.material = material;
         selectedObj = null;
         selectedPartName.value = '';
-        debugMsg.value = "Ready";
+        debugMsg.value = "READY";
         container.value!.style.cursor = 'default';
     }
 };
@@ -329,8 +323,8 @@ const onPointerUp = () => {
     if (isDraggingPart.value) {
         isDraggingPart.value = false;
         orbit.enabled = true;
-        debugMsg.value = `Selected: ${selectedPartName.value}`;
-        container.value!.style.cursor = 'default'; // Reset cursor
+        debugMsg.value = selectedPartName.value ? `SELECTED: ${selectedPartName.value}` : 'READY';
+        container.value!.style.cursor = 'default';
     }
 };
 
@@ -351,13 +345,11 @@ const resetPose = () => {
     if (selectedObj && selectedObj instanceof THREE.Mesh) selectedObj.material = material;
     selectedObj = null;
     selectedPartName.value = '';
-    debugMsg.value = 'Pose Reset';
+    debugMsg.value = 'RESET COMPLETE';
 };
 
 onMounted(() => {
     initScene();
-    
-    // Resize handler
     const handleResize = () => {
         if (!container.value || !camera || !renderer) return;
         camera.aspect = container.value.clientWidth / container.value.clientHeight;
@@ -365,7 +357,6 @@ onMounted(() => {
         renderer.setSize(container.value.clientWidth, container.value.clientHeight);
     };
     window.addEventListener('resize', handleResize);
-    
     onUnmounted(() => {
         window.removeEventListener('resize', handleResize);
         window.removeEventListener('pointerup', onPointerUp);
@@ -379,14 +370,15 @@ const getSnapshot = () => {
     const grid = scene.children.find(c => c instanceof THREE.GridHelper);
     if (grid) grid.visible = false;
     
-    // Detach any active controls (not applicable with custom drag, but good practice)
-    // transformControl.detach(); 
-
     const originalBg = scene.background;
     scene.background = new THREE.Color(0x000000); 
     
     const originalMaterials: Map<THREE.Object3D, THREE.Material | THREE.Material[]> = new Map();
-    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const whiteMat = new THREE.MeshStandardMaterial({ 
+        color: 0xffffff,
+        roughness: 0.5,
+        metalness: 0.1
+    });
 
     scene.traverse((child) => {
         if (child instanceof THREE.Mesh && child.userData.isPart) {
@@ -407,136 +399,217 @@ const getSnapshot = () => {
 
     if (grid) grid.visible = true;
     
-    // No activeMode or transformControl to re-attach
     if (selectedObj && selectedObj instanceof THREE.Mesh) { 
-        selectedObj.material = selectedMaterial; // Re-apply selected material if still selected
+        selectedObj.material = selectedMaterial; 
     }
 
     return dataUrl;
 };
 
+const getCameraState = () => {
+    if (!camera || !orbit) return '';
+    const pos = camera.position;
+    const target = orbit.target;
+    
+    // 1. Calculate relative direction from Target to Camera
+    const dx = pos.x - target.x;
+    const dz = pos.z - target.z;
+    
+    // 2. Azimuth (Horizontal Angle)
+    // Math.atan2(x, z) gives angle in radians from +Z axis (North).
+    // In our scene:
+    // +Z is Front (Camera default)
+    // +X is Left (Left Arm is at +X)
+    // -X is Right
+    // -Z is Back
+    const theta = Math.atan2(dx, dz); // -PI to PI
+    const thetaDeg = theta * (180 / Math.PI);
+    
+    let horizontalView = 'Front View';
+    if (thetaDeg >= -45 && thetaDeg < 45) {
+        horizontalView = 'Front View';
+    } else if (thetaDeg >= 45 && thetaDeg < 135) {
+        horizontalView = 'Left Side View';
+    } else if (thetaDeg >= -135 && thetaDeg < -45) {
+        horizontalView = 'Right Side View';
+    } else {
+        horizontalView = 'Back View';
+    }
+
+    // 3. Polar (Vertical Angle)
+    // 0 = Top, 90 = Side (Level), 180 = Bottom
+    const phi = orbit.getPolarAngle(); // 0 to PI
+    const phiDeg = phi * (180 / Math.PI);
+    
+    let verticalView = 'Eye Level';
+    if (phiDeg < 45) {
+        verticalView = 'Low Angle (Looking from Above/Top-Down)';
+    } else if (phiDeg > 135) {
+        verticalView = 'High Angle (Looking from Below/Bottom-Up)'; // Convention: Camera is low, looking up? No.
+        // Wait. OrbitControl Polar Angle 0 is Top (Y+).
+        // So Low phi (0-45) means Camera is HIGH, looking DOWN.
+        // High phi (135-180) means Camera is LOW, looking UP.
+        verticalView = 'Looking from Below (Low Camera)';
+    } else if (phiDeg < 80) {
+        verticalView = 'High Angle (Looking Down)';
+    } else if (phiDeg > 100) {
+        verticalView = 'Low Angle (Looking Up)';
+    }
+
+    return `
+    SEMANTIC CAMERA DESCRIPTION:
+    - Horizontal Orientation: ${horizontalView} (${thetaDeg.toFixed(1)} degrees)
+    - Vertical Perspective: ${verticalView} (${phiDeg.toFixed(1)} degrees)
+    
+    TECHNICAL DATA:
+    Camera Position (X,Y,Z): ${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)}
+    Camera Target (X,Y,Z): ${target.x.toFixed(2)}, ${target.y.toFixed(2)}, ${target.z.toFixed(2)}
+    `;
+};
+
 defineExpose({
-    getSnapshot
+    getSnapshot,
+    getCameraState
 });
 </script>
 
 <template>
-    <div class="pose-editor glass-panel" ref="container">
-        <div class="pose-overlay">
-            <div class="info-panel">
-                <h3>3D Pose Reference</h3>
-                <p class="hint">Click parts to select. Drag Selected Part to Rotate.</p>
-                <div class="status">
-                    <span v-if="selectedPartName">Selected: {{ selectedPartName }}</span>
-                    <span v-else>State: {{ debugMsg }}</span>
-                </div>
-            </div>
-            
-            <div class="controls-overlay">
-                <div class="mode-toggles">
-                    <!-- Only Rotate mode is usually needed for drag interaction, but could keep for semantic future use -->
-                    <button class="tool-btn active" title="Drag to Rotate">
-                        <i class="fas fa-sync-alt"></i> Rotate
+    <div class="pose-editor-wrapper">
+        <!-- 3D Viewport Area -->
+        <div class="viewport-area" ref="container">
+            <!-- Floating Overlay for Tools -->
+            <div class="viewport-overlay">
+                <div class="overlay-controls">
+                    <button class="hud-btn" @click="resetPose" title="Reset Pose (R)">
+                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                       RESET VIEW
                     </button>
                 </div>
-                <button class="tool-btn" @click="buildMannequin" title="Reset Pose">
-                    <i class="fas fa-undo"></i> Reset
-                </button>
+            </div>
+        </div>
+
+        <!-- CLI Status Panel -->
+        <div class="cli-panel">
+            <div class="cli-row">
+                <span class="cli-prompt">root@studio:~/pose$</span>
+                <span class="cli-cmd">status --watch</span>
+            </div>
+            <div class="cli-row output">
+                <span class="cli-tag">[MODE: EDIT]</span>
+                <span class="cli-sep">::</span>
+                <span class="cli-val">{{ debugMsg }}</span>
             </div>
         </div>
     </div>
 </template>
 
 <style scoped>
-.pose-editor {
-  width: 100%;
-  height: 100%;
-  position: relative;
-  overflow: hidden;
-  background: var(--bg-secondary);
-}
-
-.help-overlay {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    background: rgba(0, 0, 0, 0.7);
-    padding: 15px;
-    border-radius: 12px;
-    color: var(--text-primary);
-    pointer-events: none;
-    max-width: 250px;
-    z-index: 10;
-    backdrop-filter: blur(4px);
-    border: 1px solid rgba(255,255,255,0.1);
-}
-
-.help-overlay h3 {
-    margin: 0 0 10px 0;
-    font-size: 14px;
-    color: var(--accent-primary);
-}
-
-.help-overlay ul {
-    margin: 0;
-    padding-left: 20px;
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-.overlay-ui {
-    position: absolute;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
+.pose-editor-wrapper {
+    width: 100%;
+    height: 100%;
     display: flex;
     flex-direction: column;
+    background: #000;
+}
+
+.viewport-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg-surface);
+    min-height: 0; /* Important for flex child with drawingbuffer */
+}
+
+.viewport-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end; /* Align bottom */
     align-items: center;
-    gap: 10px;
-    pointer-events: none; 
+}
+
+.overlay-controls {
+    pointer-events: auto;
+    margin-bottom: 8px;
+}
+
+/* CLI Panel Styling */
+.cli-panel {
+    height: 48px;
+    background: #0d0d12;
+    border-top: 1px solid #333;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 16px;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace; /* Monospace is key */
+    font-size: 11px;
+    color: #a0a0a0;
+    line-height: 1.4;
+    box-shadow: 0 -4px 10px rgba(0,0,0,0.5);
     z-index: 10;
 }
 
-.controls-bar {
+.cli-row {
     display: flex;
-    gap: 10px;
-    background: rgba(0,0,0,0.6);
-    backdrop-filter: blur(10px);
-    padding: 8px;
-    border-radius: 20px;
-    pointer-events: auto;
+    align-items: center;
+    gap: 8px;
 }
 
-.icon-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
+.cli-row.output {
+    color: #e0e0e0;
+}
+
+.cli-prompt {
+    color: #4ade80; /* Green prompt */
+    font-weight: 700;
+}
+
+.cli-cmd {
+    color: #fff;
+    opacity: 0.7;
+}
+
+.cli-tag {
+    color: var(--accent, #8b5cf6);
+    font-weight: 700;
+}
+
+.cli-sep {
+    color: #555;
+}
+
+.cli-val {
+    color: #fff;
+}
+
+
+
+/* Button Reuse */
+.hud-btn {
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #eee;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
     cursor: pointer;
-    padding: 6px 12px;
-    border-radius: 12px;
+    backdrop-filter: blur(4px);
+    transition: all 0.2s;
     display: flex;
     align-items: center;
     gap: 6px;
-    font-weight: 600;
-    transition: all 0.2s;
-    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
 }
 
-.icon-btn:hover {
-    background: rgba(255,255,255,0.1);
+.hud-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: var(--primary);
     color: white;
-}
-
-.icon-btn.active {
-    background: var(--accent-primary);
-    color: white;
-}
-
-.info-tag {
-    background: rgba(0,0,0,0.5);
-    color: white;
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 12px;
 }
 </style>
