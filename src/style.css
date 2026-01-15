@@ -1,28 +1,47 @@
 :root {
-  --bg-primary: #0b0b0f;
-  --bg-secondary: #1a1a24;
-  --bg-glass: rgba(26, 26, 36, 0.6);
-  --accent-primary: #6366f1; /* Indigo 500 */
-  --accent-secondary: #a855f7; /* Purple 500 */
-  --accent-glow: rgba(99, 102, 241, 0.5);
-  --text-primary: #f8fafc;
+  /* HSL Palette for easier manipulation */
+  --hue-primary: 260;
+  /* Deep Purple */
+  --hue-accent: 280;
+  /* Electric Violet */
+
+  --bg-deep: hsl(240, 10%, 4%);
+  --bg-surface: hsl(240, 10%, 8%);
+  --bg-surface-elevated: hsl(240, 10%, 12%);
+  --bg-glass: rgba(15, 15, 20, 0.7);
+
+  --primary: hsl(250, 100%, 70%);
+  --primary-glow: hsla(250, 100%, 70%, 0.4);
+
+  --accent: hsl(280, 100%, 65%);
+  --accent-glow: hsla(280, 100%, 65%, 0.4);
+
+  --text-primary: #ffffff;
   --text-secondary: #94a3b8;
-  --border-color: rgba(255, 255, 255, 0.1);
+  --text-muted: #64748b;
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-focus: rgba(255, 255, 255, 0.2);
+
+  --radius-xl: 24px;
   --radius-lg: 16px;
-  --radius-md: 8px;
-  --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  --radius-md: 10px;
+  --radius-sm: 6px;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 body {
   margin: 0;
-  font-family: var(--font-family);
-  background-color: var(--bg-primary);
+  font-family: var(--font-sans);
+  background-color: var(--bg-deep);
   color: var(--text-primary);
-  overflow: hidden; /* App-like feel */
-  background: radial-gradient(circle at top left, #1e1b4b, transparent 40%),
-              radial-gradient(circle at bottom right, #312e81, transparent 40%),
-              var(--bg-primary);
+  overflow: hidden;
+  background-image:
+    radial-gradient(circle at 10% 20%, rgba(56, 11, 255, 0.15) 0%, transparent 40%),
+    radial-gradient(circle at 90% 80%, rgba(199, 11, 255, 0.1) 0%, transparent 40%);
   background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
 }
 
 #app {
@@ -31,66 +50,130 @@ body {
   flex-direction: column;
 }
 
-/* Utilities */
+/* Typography */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Glass Panel */
 .glass-panel {
   background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border-color);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.2),
+    0 2px 4px -1px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  /* Top highlight */
 }
 
+/* Buttons */
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  background: linear-gradient(135deg, var(--primary), var(--accent));
   color: white;
   border: none;
-  padding: 10px 20px;
+  padding: 12px 24px;
   border-radius: var(--radius-md);
   font-weight: 600;
+  font-size: 0.95rem;
   cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 0 15px var(--accent-glow);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 20px rgba(124, 58, 237, 0.3);
+  position: relative;
+  overflow: hidden;
 }
 
-.btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 0 25px var(--accent-glow);
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 0 30px rgba(124, 58, 237, 0.5);
+  filter: brightness(1.1);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .btn-primary:disabled {
-  opacity: 0.5;
+  background: var(--bg-surface-elevated);
+  color: var(--text-muted);
   cursor: not-allowed;
-  transform: none;
   box-shadow: none;
 }
 
-input[type="text"], input[type="password"] {
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid var(--border-color);
+/* Inputs */
+input[type="text"],
+input[type="password"],
+select,
+textarea {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   color: var(--text-primary);
-  padding: 8px 12px;
+  padding: 10px 14px;
   border-radius: var(--radius-md);
   outline: none;
   width: 100%;
   box-sizing: border-box;
+  transition: all 0.2s ease;
+  font-size: 0.9rem;
 }
 
-input:focus {
-  border-color: var(--accent-primary);
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--primary);
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  font-weight: 500;
 }
 
 /* Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
+  height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
+  border-radius: 10px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+
+/* Animation Utilities */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.4s ease-out forwards;
 }
