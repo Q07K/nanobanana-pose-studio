@@ -6,7 +6,7 @@ const emit = defineEmits(['update:color']);
 
 const presets = [
   '#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff',
-  '#1a1a24', '#f43f5e', '#8b5cf6', '#0ea5e9'
+  '#1a1a24', '#f43f5e', '#8b5cf6', '#0ea5e9', '#10b981', '#f59e0b'
 ];
 
 const updateColor = (newColor: string) => {
@@ -20,19 +20,22 @@ watch(color, (newVal) => {
 </script>
 
 <template>
-  <div class="color-picker glass-panel">
-    <h3>Background Color</h3>
-    <div class="controls">
-      <input type="color" v-model="color" class="color-input" />
-      <input type="text" v-model="color" class="hex-input" />
+  <div class="color-picker">
+    <div class="input-row">
+       <div class="color-preview" :style="{ background: color }">
+          <input type="color" v-model="color" class="color-input-hidden" />
+       </div>
+       <input type="text" v-model="color" class="hex-input" />
     </div>
-    <div class="presets">
+
+    <div class="presets-grid">
       <div 
         v-for="preset in presets" 
         :key="preset" 
         class="preset-swatch"
         :style="{ backgroundColor: preset }"
         @click="updateColor(preset)"
+        :title="preset"
       ></div>
     </div>
   </div>
@@ -40,44 +43,62 @@ watch(color, (newVal) => {
 
 <style scoped>
 .color-picker {
-  padding: 1rem;
-}
-
-.controls {
   display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.color-input {
+.input-row {
+  display: flex;
+  gap: 10px;
+}
+
+.color-preview {
   width: 40px;
   height: 40px;
-  border: none;
-  background: none;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.color-input-hidden {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 200%;
+  height: 200%;
+  opacity: 0;
   cursor: pointer;
 }
 
 .hex-input {
   flex: 1;
+  font-family: monospace;
+  font-size: 0.9rem;
 }
 
-.presets {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+.presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(24px, 1fr));
+  gap: 8px;
 }
 
 .preset-swatch {
-  width: 24px;
-  height: 24px;
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: 50%;
   cursor: pointer;
-  border: 2px solid rgba(255,255,255,0.2);
-  transition: transform 0.2s;
+  border: 2px solid transparent;
+  transition: all 0.2s;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
 
 .preset-swatch:hover {
-  transform: scale(1.1);
+  transform: scale(1.15);
   border-color: white;
+  z-index: 1;
 }
 </style>
